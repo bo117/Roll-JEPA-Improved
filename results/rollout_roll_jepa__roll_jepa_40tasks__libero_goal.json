@@ -1,0 +1,75 @@
+{
+  "task_suite": "libero_goal",
+  "checkpoint": "/workspace/Roll-JEPA/checkpoints/roll_jepa_40tasks/checkpoint_epoch_44.pt",
+  "num_workers": 16,
+  "use_proprio": true,
+  "complete": true,
+  "total_episodes": 500,
+  "expected_episodes": 500,
+  "total_successes": 477,
+  "total_skipped_episodes": 0,
+  "skipped_chunks": [],
+  "success_rate": 0.954,
+  "tasks": {
+    "open_the_middle_drawer_of_the_cabinet": {
+      "task_description": "open the middle drawer of the cabinet",
+      "successes": 48,
+      "episodes": 50,
+      "success_rate": 0.96
+    },
+    "put_the_bowl_on_the_stove": {
+      "task_description": "put the bowl on the stove",
+      "successes": 50,
+      "episodes": 50,
+      "success_rate": 1.0
+    },
+    "put_the_wine_bottle_on_top_of_the_cabinet": {
+      "task_description": "put the wine bottle on top of the cabinet",
+      "successes": 45,
+      "episodes": 50,
+      "success_rate": 0.9
+    },
+    "open_the_top_drawer_and_put_the_bowl_inside": {
+      "task_description": "open the top drawer and put the bowl inside",
+      "successes": 44,
+      "episodes": 50,
+      "success_rate": 0.88
+    },
+    "put_the_bowl_on_top_of_the_cabinet": {
+      "task_description": "put the bowl on top of the cabinet",
+      "successes": 48,
+      "episodes": 50,
+      "success_rate": 0.96
+    },
+    "push_the_plate_to_the_front_of_the_stove": {
+      "task_description": "push the plate to the front of the stove",
+      "successes": 48,
+      "episodes": 50,
+      "success_rate": 0.96
+    },
+    "put_the_cream_cheese_in_the_bowl": {
+      "task_description": "put the cream cheese in the bowl",
+      "successes": 47,
+      "episodes": 50,
+      "success_rate": 0.94
+    },
+    "turn_on_the_stove": {
+      "task_description": "turn on the stove",
+      "successes": 50,
+      "episodes": 50,
+      "success_rate": 1.0
+    },
+    "put_the_bowl_on_the_plate": {
+      "task_description": "put the bowl on the plate",
+      "successes": 48,
+      "episodes": 50,
+      "success_rate": 0.96
+    },
+    "put_the_wine_bottle_on_the_rack": {
+      "task_description": "put the wine bottle on the rack",
+      "successes": 49,
+      "episodes": 50,
+      "success_rate": 0.98
+    }
+  }
+}

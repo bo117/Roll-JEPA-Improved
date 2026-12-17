@@ -1,0 +1,75 @@
+{
+  "task_suite": "libero_spatial",
+  "checkpoint": "/workspace/Roll-JEPA/checkpoints/roll_jepa_40tasks/checkpoint_epoch_44.pt",
+  "num_workers": 16,
+  "use_proprio": true,
+  "complete": true,
+  "total_episodes": 500,
+  "expected_episodes": 500,
+  "total_successes": 487,
+  "total_skipped_episodes": 0,
+  "skipped_chunks": [],
+  "success_rate": 0.974,
+  "tasks": {
+    "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+      "successes": 49,
+      "episodes": 50,
+      "success_rate": 0.98
+    },
+    "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl next to the ramekin and place it on the plate",
+      "successes": 49,
+      "episodes": 50,
+      "success_rate": 0.98
+    },
+    "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl from table center and place it on the plate",
+      "successes": 50,
+      "episodes": 50,
+      "success_rate": 1.0
+    },
+    "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl on the cookie box and place it on the plate",
+      "successes": 50,
+      "episodes": 50,
+      "success_rate": 1.0
+    },
+    "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate",
+      "successes": 47,
+      "episodes": 50,
+      "success_rate": 0.94
+    },
+    "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl on the ramekin and place it on the plate",
+      "successes": 45,
+      "episodes": 50,
+      "success_rate": 0.9
+    },
+    "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl next to the cookie box and place it on the plate",
+      "successes": 50,
+      "episodes": 50,
+      "success_rate": 1.0
+    },
+    "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl on the stove and place it on the plate",
+      "successes": 49,
+      "episodes": 50,
+      "success_rate": 0.98
+    },
+    "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl next to the plate and place it on the plate",
+      "successes": 50,
+      "episodes": 50,
+      "success_rate": 1.0
+    },
+    "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate": {
+      "task_description": "pick up the black bowl on the wooden cabinet and place it on the plate",
+      "successes": 48,
+      "episodes": 50,
+      "success_rate": 0.96
+    }
+  }
+}
