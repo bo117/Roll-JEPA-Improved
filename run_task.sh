@@ -17,6 +17,7 @@ case "$cmd" in
     ;;
   train)
     run_name="${1:?run_name}"; seed="${2:-8}"
+    $PY -u Roll-JEPA/bootstrap_runtime.py train 2>&1 | tee -a "/data/logs/bootstrap_${run_name}.log"
     $PY -u Roll-JEPA/train_roll_jepa.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
       --save_dir /data/checkpoints --run_name "$run_name" --seed "$seed" 2>&1 | tee -a "/data/logs/train_${run_name}.log"
     ;;
@@ -25,6 +26,7 @@ case "$cmd" in
     extra="${5:-}"
     out="/data/eval/${run_name}/${suite}/checkpoint_epoch_${epoch}${extra:+_$extra}"
     rm -rf "$out"
+    $PY -u Roll-JEPA/bootstrap_runtime.py eval 2>&1 | tee -a "/data/logs/bootstrap_eval.log"
     $PY -u Roll-JEPA/eval_parallel_roll_jepa.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
       --checkpoint "/data/checkpoints/${run_name}/${ckpt}" --task_suite "$suite" \
       --num_workers "${EVAL_WORKERS:-12}" --chunk_timeout "${CHUNK_TIMEOUT:-0}" --num_trials "${NUM_TRIALS:-50}" \
@@ -34,6 +36,7 @@ case "$cmd" in
     run_name="${1:?run_name}"; ckpt="${2:?checkpoint}"; suite="${3:?suite}"; epoch="${4:-44}"
     out="/data/eval/${run_name}/${suite}/checkpoint_epoch_${epoch}_opt"
     rm -rf "$out"
+    $PY -u Roll-JEPA/bootstrap_runtime.py eval 2>&1 | tee -a "/data/logs/bootstrap_eval.log"
     $PY -u Roll-JEPA/eval_opt_parallel.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
       --checkpoint "/data/checkpoints/${run_name}/${ckpt}" --task_suite "$suite" \
       --num_workers "${EVAL_WORKERS:-12}" --chunk_timeout "${CHUNK_TIMEOUT:-0}" --num_trials "${NUM_TRIALS:-50}" \

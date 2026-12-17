@@ -1,4 +1,5 @@
 import argparse
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +11,11 @@ from dataloader.libero_dataset import collate_fn, create_jepa_dataset
 from models.losses import jepa_action_loss
 from models.policy import create_jepa_model
 from utils.training import create_lr_scheduler, save_checkpoint, set_seed, validate_proprio_mode
+
+try:
+    from torch.utils.tensorboard import SummaryWriter
+except Exception:
+    SummaryWriter = None
 
 
 def get_backbone_unfreeze_epoch(config):
@@ -153,6 +159,10 @@ def main():
     run_dir = Path(args.save_dir) / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
     OmegaConf.save(config, run_dir / "config_roll_jepa.yaml")
+    tb_logdir = os.environ.get("TENSORBOARD_LOGDIR")
+    tb_writer = SummaryWriter(log_dir=tb_logdir) if tb_logdir and SummaryWriter is not None else None
+    if tb_writer is not None:
+        print(f"tensorboard_logdir={tb_logdir}")
     end_epoch = min(config.training.epochs, args.stop_epoch or config.training.epochs)
     print(
         f"device={device}, params={model.action_output.weight.dtype}, bf16_autocast={use_bf16}, "
@@ -210,10 +220,21 @@ def main():
                     f"lr_action={optimizer.param_groups[1]['lr']:.3e} "
                     f"lr_future={optimizer.param_groups[2]['lr']:.3e}"
                 )
+                if tb_writer is not None:
+                    tb_writer.add_scalar("loss/step", float(loss.detach()), global_step)
+                    tb_writer.add_scalar("loss/action", float(info["current_action_loss"]), global_step)
+                    tb_writer.add_scalar("loss/next_action", float(info["next_action_loss"]), global_step)
+                    tb_writer.add_scalar("loss/future_feature", float(info["future_feature_loss"]), global_step)
+                    for group in optimizer.param_groups:
+                        tb_writer.add_scalar(f"lr/{group['group_name']}", group["lr"], global_step)
             scheduler.step()
         if batches == 0:
             raise RuntimeError("No training batches were produced")
-        print(f"epoch={epoch + 1} mean_loss={float(epoch_loss / batches):.6f}")
+        epoch_mean_loss = float(epoch_loss / batches)
+        print(f"epoch={epoch + 1} mean_loss={epoch_mean_loss:.6f}")
+        if tb_writer is not None:
+            tb_writer.add_scalar("loss/epoch_mean", epoch_mean_loss, epoch + 1)
+            tb_writer.flush()
 
         if (epoch + 1) % config.training.save_interval_epoch == 0 or (epoch + 1) == end_epoch:
             checkpoint_path = run_dir / f"checkpoint_epoch_{epoch + 1}.pt"
@@ -223,6 +244,9 @@ def main():
                 backbone_unfreeze_epoch=unfreeze_epoch
             )
             print(f"Saved {checkpoint_path}")
+
+    if tb_writer is not None:
+        tb_writer.close()
 
 
 if __name__ == "__main__":
