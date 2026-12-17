@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import h5py
@@ -205,4 +206,47 @@ def collate_fn(batch):
     return default_collate(batch)
 
 
-__all__ = ["LiberoJointJEPAProprioDataset", "collate_fn", "create_jepa_dataset"]
+class ThreadedBatchLoader:
+    """In-process async batch loader that avoids PyTorch worker shared memory.
+
+    HDF5 reads and PNG decoding release the GIL, so a thread pool hides the remote-disk
+    latency without serializing image batches through /dev/shm.
+    """
+
+    def __init__(self, dataset, batch_size, *, seed=0, num_threads=32):
+        self.dataset = dataset
+        self.batch_size = int(batch_size)
+        self.seed = int(seed)
+        self.num_threads = int(num_threads)
+        self.epoch = 0
+        self._pool = ThreadPoolExecutor(max_workers=self.num_threads, thread_name_prefix="libero-load")
+
+    def set_epoch(self, epoch):
+        self.epoch = int(epoch)
+
+    def __len__(self):
+        return len(self.dataset) // self.batch_size
+
+    def _submit(self, order, start):
+        indices = order[start:start + self.batch_size]
+        return [self._pool.submit(self.dataset.__getitem__, int(index)) for index in indices]
+
+    def __iter__(self):
+        self.epoch += 1
+        order = np.random.default_rng(self.seed * 100003 + self.epoch).permutation(len(self.dataset))
+        n_batches = len(self)
+        if n_batches == 0:
+            return
+        current = self._submit(order, 0)
+        for batch_index in range(n_batches):
+            samples = [future.result() for future in current]
+            batch = collate_fn(samples)
+            if batch_index + 1 < n_batches:
+                current = self._submit(order, (batch_index + 1) * self.batch_size)
+            yield batch
+
+    def close(self):
+        self._pool.shutdown(wait=True, cancel_futures=True)
+
+
+__all__ = ["LiberoJointJEPAProprioDataset", "ThreadedBatchLoader", "collate_fn", "create_jepa_dataset"]

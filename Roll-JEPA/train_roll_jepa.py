@@ -7,7 +7,7 @@ import torch
 from omegaconf import OmegaConf
 from torch.utils.data import DataLoader
 
-from dataloader.libero_dataset import collate_fn, create_jepa_dataset
+from dataloader.libero_dataset import ThreadedBatchLoader, create_jepa_dataset
 from models.losses import jepa_action_loss
 from models.policy import create_jepa_model
 from utils.training import create_lr_scheduler, save_checkpoint, set_seed, validate_proprio_mode
@@ -69,17 +69,8 @@ def main():
     print(f"dataset_ready episodes={len(dataset.episodes)} frames={len(dataset)} tasks={len(dataset.task_names)}", flush=True)
     batch_size = args.batch_size or config.training.batch_size
     num_workers = config.system.num_workers if args.num_workers is None else args.num_workers
-    loader = DataLoader(
-        dataset,
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=num_workers,
-        pin_memory=config.system.pin_memory,
-        drop_last=True,
-        collate_fn=collate_fn,
-        persistent_workers=num_workers > 0 and config.system.get("persistent_workers", True),
-        prefetch_factor=config.system.get("prefetch_factor", 4) if num_workers > 0 else None,
-    )
+    loader = ThreadedBatchLoader(dataset, batch_size, seed=args.seed + 17, num_threads=num_workers)
+    print(f"dataloader=threaded threads={num_workers} batch_size={batch_size} batches_per_epoch={len(loader)}", flush=True)
     print("model_create_start", flush=True)
     model = create_jepa_model(config, dataset.task_names, config.dataset.norm_stats_path)
     print("model_ready", flush=True)
@@ -204,6 +195,7 @@ def main():
         model.train()
         backbone_frozen = epoch + 1 < unfreeze_epoch
         set_backbone_frozen(model, backbone_frozen)
+        loader.set_epoch(epoch)
         if epoch == start_epoch or epoch + 1 == unfreeze_epoch:
             print(f"epoch={epoch + 1} backbone_frozen={backbone_frozen}")
         epoch_loss = torch.zeros((), device=device)
@@ -259,6 +251,7 @@ def main():
 
     if tb_writer is not None:
         tb_writer.close()
+    loader.close()
 
 
 if __name__ == "__main__":

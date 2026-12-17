@@ -75,5 +75,5 @@ system:
   num_workers: 32
   persistent_workers: true
   prefetch_factor: 1
-  hdf5_cache_size: 1
+  hdf5_cache_size: 0
   pin_memory: false
