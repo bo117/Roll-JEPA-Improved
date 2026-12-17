@@ -20,7 +20,7 @@ RAW = DATA / 'libero_dataset_original'
 DATA224 = DATA / 'libero_dataset_hdf5_224'
 LIBSRC = DATA / 'LIBERO-master'
 CONFIG = DATA / 'libero_config'
-REPO = Path(__file__).resolve().parents[1]  # /code/workspace/Roll-JEPA
+REPO = Path(__file__).resolve().parent  # /code/workspace/Roll-JEPA
 
 MODELS = 'https://modelscope.cn/models/yangfan97/roll_jepa_libero/resolve/master/'
 SUITES = ('libero_goal', 'libero_spatial', 'libero_object', 'libero_10')
