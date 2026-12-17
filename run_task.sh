@@ -8,7 +8,11 @@ export LIBERO_RAW_DIR=/data/libero_dataset_original
 export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
 export PYTHONPATH="/data/LIBERO-master:/code/workspace/Roll-JEPA:${PYTHONPATH:-}"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-mkdir -p /data/checkpoints /data/logs
+mkdir -p /data/checkpoints /data/logs /data/tmp
+# DataLoader workers share large uint8 image batches through filesystem-backed storage;
+# keep those temporary tensors on the large persistent disk instead of tiny /dev/shm or /tmp.
+export TMPDIR=/data/tmp TMP=/data/tmp TEMP=/data/tmp XDG_RUNTIME_DIR=/data/tmp
+find /data/tmp -maxdepth 1 -type f -name 'torch_*' -delete 2>/dev/null || true
 cmd="${1:-}"
 shift || true
 case "$cmd" in

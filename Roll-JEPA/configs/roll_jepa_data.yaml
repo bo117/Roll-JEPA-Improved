@@ -71,9 +71,9 @@ inference:
   action_execution_horizon: 9
   binarize_gripper: false
 system:
-  # The 16 GB task has a tiny /dev/shm; single-process loading avoids worker bus errors.
-  num_workers: 0
-  persistent_workers: false
+  # Many I/O-waiting workers hide per-episode HDF5 latency; shared batches go to /data/tmp.
+  num_workers: 32
+  persistent_workers: true
   prefetch_factor: 1
-  hdf5_cache_size: 8
+  hdf5_cache_size: 1
   pin_memory: false
