@@ -71,8 +71,9 @@ inference:
   action_execution_horizon: 9
   binarize_gripper: false
 system:
-  num_workers: 8
+  # A100 task shape is 4 vCPU / 16 GB host RAM; keep the loader within that shape.
+  num_workers: 4
   persistent_workers: true
-  prefetch_factor: 8
-  hdf5_cache_size: 8
+  prefetch_factor: 2
+  hdf5_cache_size: 2
   pin_memory: true
