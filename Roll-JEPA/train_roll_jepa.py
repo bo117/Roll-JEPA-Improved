@@ -17,6 +17,9 @@ try:
 except Exception:
     SummaryWriter = None
 
+# Large image batches exceed the small /dev/shm of the training container.
+torch.multiprocessing.set_sharing_strategy("file_system")
+
 
 def get_backbone_unfreeze_epoch(config):
     encoder_config = config.model.vision_encoder
@@ -52,7 +55,11 @@ def main():
     config = OmegaConf.load(args.config)
     unfreeze_epoch = get_backbone_unfreeze_epoch(config)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"startup device={device} torch={torch.__version__} cuda={torch.version.cuda} args={args}", flush=True)
+    print(
+        f"startup device={device} torch={torch.__version__} cuda={torch.version.cuda} "
+        f"sharing={torch.multiprocessing.get_sharing_strategy()} args={args}",
+        flush=True,
+    )
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
     if device.type == "cuda":
         torch.backends.cudnn.benchmark = True

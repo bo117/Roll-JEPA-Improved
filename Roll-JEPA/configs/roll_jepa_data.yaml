@@ -74,6 +74,6 @@ system:
   # A100 task shape is 4 vCPU / 16 GB host RAM; keep the loader within that shape.
   num_workers: 4
   persistent_workers: true
-  prefetch_factor: 2
+  prefetch_factor: 1
   hdf5_cache_size: 2
   pin_memory: true
