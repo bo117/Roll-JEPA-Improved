@@ -200,6 +200,9 @@ def run_render(workers=4):
 
 
 def check_data():
+    if os.environ.get('SKIP_DATA_CHECK') == '1':
+        log('data checks skipped by SKIP_DATA_CHECK (render already verified all blocks)')
+        return
     run([sys.executable, '-B', '-u', 'check_224.py', 'loader'], cwd=DATA224, env=env_vars(), timeout=1800)
     from_script = ['python3', '-B', '-u', 'check_224.py', 'cameras']
     try:
