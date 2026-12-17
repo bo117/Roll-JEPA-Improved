@@ -636,3 +636,8 @@ epoch=8 step=12400 loss=0.142416 action=0.072318 next_action=0.069190 future_fea
 epoch=8 step=12420 loss=0.150070 action=0.073375 next_action=0.075685 future_feature=0.001010 lr_vision=9.691e-05 lr_action=9.691e-05 lr_future=9.691e-05
 epoch=8 step=12440 loss=0.141687 action=0.069283 next_action=0.071480 future_feature=0.000924 lr_vision=9.690e-05 lr_action=9.690e-05 lr_future=9.690e-05
 epoch=8 step=12460 loss=0.152947 action=0.073221 next_action=0.078758 future_feature=0.000967 lr_vision=9.689e-05 lr_action=9.689e-05 lr_future=9.689e-05
+epoch=8 step=12480 loss=0.141453 action=0.069363 next_action=0.071131 future_feature=0.000958 lr_vision=9.688e-05 lr_action=9.688e-05 lr_future=9.688e-05
+epoch=8 step=12500 loss=0.144824 action=0.070085 next_action=0.073762 future_feature=0.000976 lr_vision=9.687e-05 lr_action=9.687e-05 lr_future=9.687e-05
+epoch=8 step=12520 loss=0.145025 action=0.071700 next_action=0.072421 future_feature=0.000904 lr_vision=9.685e-05 lr_action=9.685e-05 lr_future=9.685e-05
+epoch=8 step=12540 loss=0.145517 action=0.074196 next_action=0.070389 future_feature=0.000932 lr_vision=9.684e-05 lr_action=9.684e-05 lr_future=9.684e-05
+epoch=8 step=12560 loss=0.138647 action=0.068596 next_action=0.069146 future_feature=0.000905 lr_vision=9.683e-05 lr_action=9.683e-05 lr_future=9.683e-05
