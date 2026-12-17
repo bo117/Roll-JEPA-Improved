@@ -21,6 +21,22 @@ case "$cmd" in
     $PY -u Roll-JEPA/train_roll_jepa.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
       --save_dir /data/checkpoints --run_name "$run_name" --seed "$seed" 2>&1 | tee -a "/data/logs/train_${run_name}.log"
     ;;
+  stats)
+    # Lightweight resume path: rendered data is already on /data; only compute norm stats.
+    $PY -m pip install --no-cache-dir -q -i https://pypi.tuna.tsinghua.edu.cn/simple --timeout 60 h5py omegaconf tqdm \
+      || $PY -m pip install --no-cache-dir -q --timeout 60 h5py omegaconf tqdm
+    cd /code/workspace/Roll-JEPA
+    $PY -u scripts/calculate_joint_stats_roll_jepa.py --config configs/roll_jepa_data.yaml 2>&1 | tee -a /data/logs/stats_runner.log
+    $PY - <<'PY'
+import json
+p = '/data/libero_dataset_hdf5_224/libero_all_stats_proprio7.json'
+d = json.load(open(p, encoding='utf-8'))['libero']
+assert d['meta']['valid_files'] == 2000, d['meta']
+assert d['meta']['total_frames'] == 338575, d['meta']
+assert d['action']['dim'] == 7 and d['proprio']['dim'] == 7
+print('STATS_VERIFIED', d['meta']['valid_files'], d['meta']['total_frames'], p)
+PY
+    ;;
   eval)
     run_name="${1:?run_name}"; ckpt="${2:?checkpoint}"; suite="${3:?suite}"; epoch="${4:-44}"
     extra="${5:-}"
