@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /code/workspace
+PY=python3
+export LIBERO_HOME=/data/LIBERO-master
+export LIBERO_CONFIG_PATH=/data/libero_config
+export LIBERO_RAW_DIR=/data/libero_dataset_original
+export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
+export PYTHONPATH="/data/LIBERO-master:/code/workspace/Roll-JEPA:${PYTHONPATH:-}"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+mkdir -p /data/checkpoints /data/logs
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  prepare)
+    $PY -u Roll-JEPA/pipeline_prepare.py 2>&1 | tee -a /data/logs/prepare.log
+    ;;
+  train)
+    run_name="${1:?run_name}"; seed="${2:-8}"
+    $PY -u Roll-JEPA/train_roll_jepa.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
+      --save_dir /data/checkpoints --run_name "$run_name" --seed "$seed" 2>&1 | tee -a "/data/logs/train_${run_name}.log"
+    ;;
+  eval)
+    run_name="${1:?run_name}"; ckpt="${2:?checkpoint}"; suite="${3:?suite}"; epoch="${4:-44}"
+    extra="${5:-}"
+    out="/data/eval/${run_name}/${suite}/checkpoint_epoch_${epoch}${extra:+_$extra}"
+    rm -rf "$out"
+    $PY -u Roll-JEPA/eval_parallel_roll_jepa.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
+      --checkpoint "/data/checkpoints/${run_name}/${ckpt}" --task_suite "$suite" \
+      --num_workers "${EVAL_WORKERS:-12}" --chunk_timeout "${CHUNK_TIMEOUT:-0}" --num_trials "${NUM_TRIALS:-50}" \
+      --max_tasks 0 --max_steps 0 --seed 8 --no_video --output_dir "$out" 2>&1 | tee -a "/data/logs/eval_${run_name}_${suite}.log"
+    ;;
+  eval_opt)
+    run_name="${1:?run_name}"; ckpt="${2:?checkpoint}"; suite="${3:?suite}"; epoch="${4:-44}"
+    out="/data/eval/${run_name}/${suite}/checkpoint_epoch_${epoch}_opt"
+    rm -rf "$out"
+    $PY -u Roll-JEPA/eval_opt_parallel.py --config Roll-JEPA/configs/roll_jepa_data.yaml \
+      --checkpoint "/data/checkpoints/${run_name}/${ckpt}" --task_suite "$suite" \
+      --num_workers "${EVAL_WORKERS:-12}" --chunk_timeout "${CHUNK_TIMEOUT:-0}" --num_trials "${NUM_TRIALS:-50}" \
+      --max_tasks 0 --max_steps 0 --seed 8 --no_video --output_dir "$out" 2>&1 | tee -a "/data/logs/evalopt_${run_name}_${suite}.log"
+    ;;
+  *)
+    echo "usage: run_task.sh prepare|train|eval|eval_opt ..." >&2; exit 2
+    ;;
+esac
+echo TASK_DONE "$cmd"
