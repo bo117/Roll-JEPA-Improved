@@ -14,6 +14,7 @@ dataset:
     libero_object: /data/libero_dataset_hdf5_224/libero_object_hdf5_224
     libero_10: /data/libero_dataset_hdf5_224/libero_10_hdf5_224
   norm_stats_path: /data/libero_dataset_hdf5_224/libero_all_stats_proprio7.json
+  packed_cache_dir: /data/packed_wrist_v1
   data_mode: clean
   camera_names:
   - robot0_eye_in_hand

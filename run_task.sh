@@ -41,6 +41,12 @@ assert d['action']['dim'] == 7 and d['proprio']['dim'] == 7
 print('STATS_VERIFIED', d['meta']['valid_files'], d['meta']['total_frames'], p)
 PY
     ;;
+  cache)
+    $PY -m pip install --no-cache-dir -q -i https://pypi.tuna.tsinghua.edu.cn/simple --timeout 60 h5py omegaconf tqdm \
+      || $PY -m pip install --no-cache-dir -q --timeout 60 h5py omegaconf tqdm
+    $PY -u Roll-JEPA/scripts/build_wrist_cache.py --config Roll-JEPA/configs/roll_jepa_data.yaml --output /data/packed_wrist_v1 --workers 4 2>&1 | tee -a /data/logs/cache.log
+    echo CACHE_VERIFIED
+    ;;
   eval)
     run_name="${1:?run_name}"; ckpt="${2:?checkpoint}"; suite="${3:?suite}"; epoch="${4:-44}"
     extra="${5:-}"

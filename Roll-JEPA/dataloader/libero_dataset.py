@@ -1,5 +1,6 @@
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+import json
 from pathlib import Path
 
 import h5py
@@ -189,7 +190,130 @@ class LiberoJointJEPAProprioDataset(Dataset):
             dataset.close()
 
 
+class PackedLiberoJEPAProprioDataset(Dataset):
+    """Random-access dataset backed by contiguous packed wrist PNGs and small arrays."""
+
+    def __init__(self, packed_root, task_suites, camera_names, action_chunk_size=16,
+                 use_proprio=True):
+        self.packed_root = Path(packed_root)
+        self.task_suites = tuple(task_suites)
+        self.camera_names = tuple(camera_names)
+        self.action_chunk_size = int(action_chunk_size)
+        self.use_proprio = bool(use_proprio)
+        self.task_names = []
+        self.task_to_id = {}
+        self.episodes = []
+        self.suites = []
+        cumulative = []
+        total_frames = 0
+        for suite in self.task_suites:
+            suite_dir = self.packed_root / suite
+            manifest = json.loads((suite_dir / 'manifest.json').read_text())
+            if not manifest.get('complete'):
+                raise RuntimeError(f'Incomplete packed cache for {suite}')
+            mapping = {}
+            for local_id, name in enumerate(manifest['task_names']):
+                if name in self.task_to_id:
+                    raise ValueError(f'Duplicate task name across suites: {name}')
+                global_id = len(self.task_names)
+                self.task_names.append(name)
+                self.task_to_id[name] = global_id
+                mapping[local_id] = global_id
+            lengths = np.asarray([ep['length'] for ep in manifest['episodes']], dtype=np.int64)
+            ends = np.cumsum(lengths)
+            starts = ends - lengths
+            task_ids = np.asarray([mapping[ep['task_local_id']] for ep in manifest['episodes']], dtype=np.int64)
+            blob = np.memmap(suite_dir / 'images.pngpack', dtype=np.uint8, mode='r')
+            offsets = np.load(suite_dir / 'offsets.npy', mmap_mode='r')
+            actions = np.load(suite_dir / 'actions.npy', mmap_mode='r')
+            proprio = np.load(suite_dir / 'proprio.npy', mmap_mode='r')
+            if len(offsets) != manifest['frames'] + 1 or len(actions) != manifest['frames'] or len(proprio) != manifest['frames']:
+                raise RuntimeError(f'Packed cache length mismatch for {suite}')
+            self.suites.append({
+                'blob': blob, 'offsets': offsets, 'actions': actions, 'proprio': proprio,
+                'starts': starts, 'ends': ends, 'lengths': lengths, 'task_ids': task_ids,
+                'frames': manifest['frames'],
+            })
+            total_frames += int(manifest['frames'])
+            cumulative.append(total_frames)
+            for ep, global_id in zip(manifest['episodes'], task_ids):
+                self.episodes.append((suite, int(global_id), int(ep['length'])))
+        self.cumulative_sizes = np.asarray(cumulative, dtype=np.int64)
+
+    def __len__(self):
+        return int(self.cumulative_sizes[-1])
+
+    @staticmethod
+    def _decode(blob, offsets, frame):
+        start = int(offsets[frame])
+        end = int(offsets[frame + 1])
+        buffer = np.asarray(blob[start:end], dtype=np.uint8)
+        rgb = decode_rgb_png(buffer)
+        return np.ascontiguousarray(rgb.transpose(2, 0, 1))
+
+    def __getitem__(self, index):
+        suite_index = int(np.searchsorted(self.cumulative_sizes, index, side='right'))
+        previous = 0 if suite_index == 0 else int(self.cumulative_sizes[suite_index - 1])
+        local_index = int(index) - previous
+        data = self.suites[suite_index]
+        episode_index = int(np.searchsorted(data['ends'], local_index, side='right'))
+        start = int(data['starts'][episode_index])
+        length = int(data['lengths'][episode_index])
+        anchor = local_index - start
+        chunk = self.action_chunk_size
+
+        action_positions = np.arange(anchor, anchor + chunk)
+        action_mask = action_positions < length
+        action_positions = np.clip(action_positions, 0, length - 1)
+        next_positions = np.arange(anchor + chunk, anchor + 2 * chunk)
+        next_mask = next_positions < length
+        next_positions = np.clip(next_positions, 0, length - 1)
+        actions = np.array(data['actions'][start + action_positions], dtype=np.float32, copy=True)
+        next_actions = np.array(data['actions'][start + next_positions], dtype=np.float32, copy=True)
+        actions *= action_mask[:, None].astype(np.float32)
+        next_actions *= next_mask[:, None].astype(np.float32)
+
+        future_anchor = min(anchor + chunk, length - 1)
+        future_local = start + future_anchor
+        future_mask = anchor + chunk < length
+        blob, offsets = data['blob'], data['offsets']
+        pixel_values = np.stack([self._decode(blob, offsets, local_index) for _ in self.camera_names])
+        future_pixel_values = np.stack([self._decode(blob, offsets, future_local) for _ in self.camera_names])
+        sample = {
+            'pixel_values': torch.from_numpy(pixel_values),
+            'future_pixel_values': torch.from_numpy(future_pixel_values),
+            'future_observation_mask': torch.tensor(future_mask, dtype=torch.bool),
+            'action_sequence': torch.from_numpy(actions),
+            'action_mask': torch.from_numpy(action_mask),
+            'next_action_sequence': torch.from_numpy(next_actions),
+            'next_action_mask': torch.from_numpy(next_mask),
+            'task_id': torch.tensor(int(data['task_ids'][episode_index]), dtype=torch.long),
+        }
+        if self.use_proprio:
+            state = np.array(data['proprio'][local_index, :7], dtype=np.float32, copy=True)
+            future_state = np.array(data['proprio'][future_local, :7], dtype=np.float32, copy=True)
+            sample['state'] = torch.from_numpy(state).unsqueeze(0)
+            sample['future_state'] = torch.from_numpy(future_state).unsqueeze(0)
+        return sample
+
+    def close(self):
+        for data in self.suites:
+            for key in ('blob', 'offsets', 'actions', 'proprio'):
+                mm = getattr(data[key], '_mmap', None)
+                if mm is not None:
+                    mm.close()
+
+
 def create_jepa_dataset(config):
+    packed_root = config.dataset.get("packed_cache_dir")
+    if packed_root and (Path(packed_root) / list(config.dataset.task_suites)[0] / "manifest.json").is_file():
+        return PackedLiberoJEPAProprioDataset(
+            packed_root=packed_root,
+            task_suites=list(config.dataset.task_suites),
+            camera_names=list(config.dataset.camera_names),
+            action_chunk_size=config.common.action_chunk_size,
+            use_proprio=config.model.use_proprio,
+        )
     return LiberoJointJEPAProprioDataset(
         dataset_dirs=config.dataset.dataset_dirs,
         task_suites=list(config.dataset.task_suites),
@@ -249,4 +373,7 @@ class ThreadedBatchLoader:
         self._pool.shutdown(wait=True, cancel_futures=True)
 
 
-__all__ = ["LiberoJointJEPAProprioDataset", "ThreadedBatchLoader", "collate_fn", "create_jepa_dataset"]
+__all__ = [
+    "LiberoJointJEPAProprioDataset", "PackedLiberoJEPAProprioDataset",
+    "ThreadedBatchLoader", "collate_fn", "create_jepa_dataset",
+]
