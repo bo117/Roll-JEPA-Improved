@@ -5,6 +5,7 @@ Safe to re-run: completed stages are skipped.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -125,9 +126,51 @@ def ensure_gl():
         log('EGL library present')
         return
     log('EGL missing, trying apt-get')
-    subprocess.run('apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libegl1 libgl1 libglib2.0-0 libosmesa6 libosmesa6-dev',
-                   shell=True, timeout=900)
-    log('apt install attempted')
+    # The stock image points apt at mirrors.aliyun.com, which has been seen to fail DNS
+    # in training containers. Rotate through mirrors because reachability varies by region.
+    mirrors = (
+        'mirrors.tuna.tsinghua.edu.cn',
+        'mirrors.ustc.edu.cn',
+        'mirrors.huaweicloud.com',
+        'mirrors.cloud.tencent.com',
+        'mirrors.aliyun.com',
+        'archive.ubuntu.com',
+    )
+    packages = ('libegl1 libegl-mesa0 libgles2 libgl1 libgl1-mesa-dri libglx-mesa0 '
+                'libglib2.0-0 libosmesa6 libosmesa6-dev')
+
+    def retarget_apt(mirror):
+        paths = [Path('/etc/apt/sources.list')]
+        sources_dir = Path('/etc/apt/sources.list.d')
+        if sources_dir.is_dir():
+            paths += [p for p in sources_dir.iterdir() if p.is_file()]
+        for path in paths:
+            try:
+                text = path.read_text()
+                updated = re.sub(r'https?://[^/\s]+(?=/ubuntu)', f'http://{mirror}', text)
+                if updated != text:
+                    path.write_text(updated)
+            except OSError:
+                pass
+
+    for mirror in mirrors:
+        try:
+            retarget_apt(mirror)
+            r = subprocess.run('apt-get update -qq', shell=True, timeout=180)
+            if r.returncode:
+                log('apt update failed on', mirror)
+                continue
+            r = subprocess.run(
+                f'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq {packages}',
+                shell=True, timeout=600)
+            if ctypes.util.find_library('EGL'):
+                log('EGL installed from', mirror)
+                return
+            log('apt install incomplete on', mirror, 'rc=', r.returncode)
+        except Exception as e:
+            log('apt mirror failed', mirror, repr(e))
+    subprocess.run("ldconfig -p | grep -E 'libEGL|libGL\\.|libOSMesa' || true", shell=True)
+    log('EGL still missing after apt mirrors')
 
 
 def env_vars():
