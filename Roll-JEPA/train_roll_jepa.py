@@ -52,11 +52,14 @@ def main():
     config = OmegaConf.load(args.config)
     unfreeze_epoch = get_backbone_unfreeze_epoch(config)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"startup device={device} torch={torch.__version__} cuda={torch.version.cuda} args={args}", flush=True)
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
     if device.type == "cuda":
         torch.backends.cudnn.benchmark = True
         torch.set_float32_matmul_precision("high")
+    print("dataset_scan_start", flush=True)
     dataset = create_jepa_dataset(config)
+    print(f"dataset_ready episodes={len(dataset.episodes)} frames={len(dataset)} tasks={len(dataset.task_names)}", flush=True)
     batch_size = args.batch_size or config.training.batch_size
     num_workers = config.system.num_workers if args.num_workers is None else args.num_workers
     loader = DataLoader(
@@ -70,7 +73,9 @@ def main():
         persistent_workers=num_workers > 0 and config.system.get("persistent_workers", True),
         prefetch_factor=config.system.get("prefetch_factor", 4) if num_workers > 0 else None,
     )
+    print("model_create_start", flush=True)
     model = create_jepa_model(config, dataset.task_names, config.dataset.norm_stats_path)
+    print("model_ready", flush=True)
     # AdamW allocates its moments in the parameter dtype.
     model.to(device=device, dtype=torch.float32)
     model.train()

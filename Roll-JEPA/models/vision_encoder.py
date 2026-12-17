@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import torch
 from torch import nn
 from torchvision.models import resnet18
@@ -47,8 +49,17 @@ class ResNet18AdapterEncoder(nn.Module):
             raise ValueError("model.adapter.query_num must be a positive integer")
         if self.embed_dim % num_heads:
             raise ValueError("model.embed_dim must be divisible by model.adapter.num_heads")
-        weights = "DEFAULT" if encoder_config.get("pretrained", False) else None
-        self.backbone = resnet18(weights=weights)
+        pretrained = bool(encoder_config.get("pretrained", False))
+        bundled_weights = Path(__file__).resolve().parents[1] / "assets" / "resnet18-f37072fd.pth"
+        if pretrained and bundled_weights.is_file():
+            # Training containers may not be able to reach download.pytorch.org.
+            self.backbone = resnet18(weights=None)
+            state = torch.load(bundled_weights, map_location="cpu", weights_only=True)
+            self.backbone.load_state_dict(state)
+            print(f"loaded_bundled_resnet18={bundled_weights}", flush=True)
+        else:
+            weights = "DEFAULT" if pretrained else None
+            self.backbone = resnet18(weights=weights)
         self.backbone.avgpool = nn.Identity()
         self.backbone.fc = nn.Identity()
         self.adapter = ConcatSelfAttentionAdapter(
